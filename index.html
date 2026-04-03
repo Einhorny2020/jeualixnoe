@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Cozy Life 3D - V1</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background: linear-gradient(180deg, #87c6ff 0%, #dff4ff 55%, #d9f5c8 100%);
+      font-family: Arial, Helvetica, sans-serif;
+      touch-action: none;
+    }
+    #game {
+      position: fixed;
+      inset: 0;
+    }
+    #ui {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      color: #1f2937;
+    }
+    .panel {
+      position: absolute;
+      pointer-events: auto;
+      background: rgba(255,255,255,0.92);
+      border: 2px solid rgba(0,0,0,0.08);
+      border-radius: 18px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+      backdrop-filter: blur(8px);
+    }
+    #topbar {
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      padding: 10px 12px;
+      display: flex;
+      gap: 8px;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    #stats {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .chip {
+      padding: 8px 10px;
+      background: #f7fafc;
+      border-radius: 999px;
+      border: 1px solid rgba(0,0,0,0.06);
+    }
+    #toolbar {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 10px;
+      padding: 10px;
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .btn {
+      pointer-events: auto;
+      border: none;
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      background: #ffffff;
+      color: #111827;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.12);
+      cursor: pointer;
+      min-width: max-content;
+    }
+    .btn.active {
+      background: #dbeafe;
+      outline: 2px solid #60a5fa;
+    }
+    #hint {
+      position: absolute;
+      right: 10px;
+      bottom: 90px;
+      width: min(280px, calc(100vw - 20px));
+      padding: 12px;
+      font-size: 13px;
+      line-height: 1.35;
+    }
+    #joystickWrap {
+      position: absolute;
+      left: 10px;
+      bottom: 90px;
+      width: 132px;
+      height: 132px;
+      pointer-events: auto;
+      display: block;
+    }
+    #joystickBase {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.25);
+      border: 2px solid rgba(255,255,255,0.6);
+      box-shadow: inset 0 0 20px rgba(0,0,0,0.08);
+    }
+    #joystickKnob {
+      position: absolute;
+      width: 56px;
+      height: 56px;
+      left: 38px;
+      top: 38px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.9);
+      box-shadow: 0 8px 20px rgba(0,0,0,0.18);
+    }
+    #shop {
+      position: absolute;
+      top: 70px;
+      right: 10px;
+      width: min(330px, calc(100vw - 20px));
+      max-height: 50vh;
+      overflow: auto;
+      padding: 12px;
+      display: none;
+      pointer-events: auto;
+    }
+    #shop h3 {
+      margin: 0 0 8px 0;
+      font-size: 16px;
+    }
+    .shop-item {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(0,0,0,0.08);
+    }
+    .shop-item:last-child { border-bottom: none; }
+    .small {
+      font-size: 12px;
+      opacity: 0.8;
+    }
+    #centerMsg {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(255,255,255,0.92);
+      padding: 12px 16px;
+      border-radius: 14px;
+      font-weight: 700;
+      display: none;
+      pointer-events: none;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.14);
+    }
+    #loading {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(180deg, #b9e6ff 0%, #e9fbff 100%);
+      z-index: 20;
+      font-size: 18px;
+      font-weight: 700;
+      color: #134e4a;
+    }
+    a.fake-link { color: inherit; }
+  </style>
+</head>
+<body>
+  <div id="loading">Chargement du monde...</div>
+  <div id="game"></div>
+
+  <div id="ui">
+    <div id="topbar" class="panel">
+      <div id="stats">
+        <div class="chip">💰 <span id="coins">120</span></div>
+        <div class="chip">🪵 <span id="wood">0</span></div>
+        <div class="chip">🪨 <span id="stone">0</span></div>
+        <div class="chip">🌽 <span id="food">0</span></div>
+        <div class="chip">🏠 Niveau village <span id="townLevel">1</span></div>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; pointer-events:auto;">
+        <button class="btn" id="btnShop">Boutique</button>
+        <button class="btn" id="btnSave">Sauvegarder</button>
+        <button class="btn" id="btnReset">Reset</button>
+      </div>
+    </div>
+
+    <div id="shop" class="panel"></div>
+
+    <div id="hint" class="panel">
+      <strong>Version 1</strong><br>
+      Déplacez-vous avec le joystick. Touchez près d'un arbre, rocher ou champ pour récolter. Passez en mode construction puis touchez le sol pour placer un objet. Les maisons génèrent des pièces automatiquement.
+    </div>
+
+    <div id="joystickWrap">
+      <div id="joystickBase"></div>
+      <div id="joystickKnob"></div>
+    </div>
+
+    <div id="toolbar" class="panel">
+      <button class="btn active" data-mode="interact">Interagir</button>
+      <button class="btn" data-mode="build_house">Maison</button>
+      <button class="btn" data-mode="build_tree">Arbre</button>
+      <button class="btn" data-mode="build_field">Champ</button>
+      <button class="btn" data-mode="build_shop">Boutique</button>
+      <button class="btn" data-mode="build_lamp">Lampe</button>
+      <button class="btn" data-mode="remove">Supprimer</button>
+    </div>
+
+    <div id="centerMsg"></div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'https://unpkg.com/three@0.160.1/build/three.module.js';
+
+    const STORAGE_KEY = 'cozy-life-3d-v1';
+    const gameEl = document.getElementById('game');
+    const loadingEl = document.getElementById('loading');
+    const shopEl = document.getElementById('shop');
+    const centerMsg = document.getElementById('centerMsg');
+    const btnShop = document.getElementById('btnShop');
+    const btnSave = document.getElementById('btnSave');
+    const btnReset = document.getElementById('btnReset');
+    const toolbarButtons = [...document.querySelectorAll('#toolbar .btn')];
+
+    const ui = {
+      coins: document.getElementById('coins'),
+      wood: document.getElementById('wood'),
+      stone: document.getElementById('stone'),
+      food: document.getElementById('food'),
+      townLevel: document.getElementById('townLevel')
+    };
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.Fog(0xcdefff, 25, 90);
+
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 300);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    gameEl.appendChild(renderer.domElement);
+
+    const ambient = new THREE.HemisphereLight(0xffffff, 0x7cb342, 1.3);
+    scene.add(ambient);
+
+    const sun = new THREE.DirectionalLight(0xffffff, 1.4);
+    sun.position.set(12, 18, 8);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.left = -30;
+    sun.shadow.camera.right = 30;
+    sun.shadow.camera.top = 30;
+    sun.shadow.camera.bottom = -30;
+    scene.add(sun);
+
+    const world = new THREE.Group();
+    scene.add(world);
+
+    const groundGeo = new THREE.PlaneGeometry(80, 80, 20, 20);
+    const groundMat = new THREE.MeshLambertMaterial({ color: 0x90d57a });
+    const ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    ground.name = 'ground';
+    world.add(ground);
+
+    const grid = new THREE.GridHelper(80, 20, 0x7aa56c, 0x7aa56c);
+    grid.position.y = 0.03;
+    grid.material.transparent = true;
+    grid.material.opacity = 0.16;
+    world.add(grid);
+
+    const waterGeo = new THREE.CircleGeometry(7, 40);
+    const waterMat = new THREE.MeshPhongMaterial({ color: 0x7bd3ff, transparent: true, opacity: 0.88 });
+    const pond = new THREE.Mesh(waterGeo, waterMat);
+    pond.rotation.x = -Math.PI / 2;
+    pond.position.set(-18, 0.04, -12);
+    pond.receiveShadow = true;
+    world.add(pond);
+
+    const clouds = new THREE.Group();
+    scene.add(clouds);
+    function makeCloud(x, y, z, s = 1) {
+      const g = new THREE.Group();
+      const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 });
+      for (const part of [
+        [-1.2,0,0,1.2],[0,0.2,0,1.5],[1.3,0,0,1.1],[0.5,0.4,0,1.0]
+      ]) {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(part[3], 16, 16), mat);
+        m.position.set(part[0], part[1], part[2]);
+        g.add(m);
+      }
+      g.scale.setScalar(s);
+      g.position.set(x,y,z);
+      clouds.add(g);
+      return g;
+    }
+    const cloudRefs = [makeCloud(-15, 13, -20, 1.5), makeCloud(8, 15, -24, 1.2), makeCloud(18, 12, -10, 1.1)];
+
+    const state = {
+      mode: 'interact',
+      coins: 120,
+      wood: 0,
+      stone: 0,
+      food: 0,
+      townLevel: 1,
+      passiveTimer: 0,
+      entities: [],
+      idCounter: 1,
+      player: {
+        x: 0,
+        z: 0,
+        speed: 5.3,
+        targetRot: 0,
+        vx: 0,
+        vz: 0
+      }
+    };
+
+    const costs = {
+      build_house: { coins: 30, wood: 5, stone: 3, label: 'Maison', desc: 'Génère des pièces toutes les quelques secondes.' },
+      build_tree: { coins: 8, label: 'Arbre', desc: 'Décor + ressource de bois.' },
+      build_field: { coins: 10, wood: 2, label: 'Champ', desc: 'Permet de récolter de la nourriture.' },
+      build_shop: { coins: 45, wood: 4, stone: 6, label: 'Boutique', desc: 'Bâtiment décoratif pour la future économie avancée.' },
+      build_lamp: { coins: 12, stone: 2, label: 'Lampe', desc: 'Éclaire le village la nuit dans la future V2.' }
+    };
+
+    const playerGroup = new THREE.Group();
+    world.add(playerGroup);
+
+    const shadowDisk = new THREE.Mesh(
+      new THREE.CircleGeometry(0.55, 24),
+      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.14 })
+    );
+    shadowDisk.rotation.x = -Math.PI / 2;
+    shadowDisk.position.y = 0.03;
+    playerGroup.add(shadowDisk);
+
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.45, 0.8, 6, 12), new THREE.MeshLambertMaterial({ color: 0x4f46e5 }));
+    body.position.y = 1.0;
+    body.castShadow = true;
+    playerGroup.add(body);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 24, 24), new THREE.MeshLambertMaterial({ color: 0xffddb6 }));
+    head.position.y = 1.95;
+    head.castShadow = true;
+    playerGroup.add(head);
+
+    const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.62, 0.18, 24), new THREE.MeshLambertMaterial({ color: 0xf59e0b }));
+    hat.position.y = 2.28;
+    hat.castShadow = true;
+    playerGroup.add(hat);
+
+    function makeTree(entity) {
+      const g = new THREE.Group();
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 1.3, 10), new THREE.MeshLambertMaterial({ color: 0x8b5a2b }));
+      trunk.position.y = 0.65;
+      trunk.castShadow = true;
+      g.add(trunk);
+      const leavesMat = new THREE.MeshLambertMaterial({ color: entity.variant === 'fruit' ? 0x51b848 : 0x3ba44d });
+      const leaves1 = new THREE.Mesh(new THREE.SphereGeometry(0.75, 14, 14), leavesMat);
+      leaves1.position.set(0, 1.55, 0);
+      leaves1.castShadow = true;
+      g.add(leaves1);
+      const leaves2 = leaves1.clone(); leaves2.scale.setScalar(0.82); leaves2.position.set(-0.45, 1.45, 0.2); g.add(leaves2);
+      const leaves3 = leaves1.clone(); leaves3.scale.setScalar(0.75); leaves3.position.set(0.45, 1.4, -0.1); g.add(leaves3);
+      if (entity.variant === 'fruit') {
+        for (const p of [[0.18,1.2,0.35],[-0.22,1.25,0.2],[0.1,1.5,-0.25]]) {
+          const fruit = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 12), new THREE.MeshLambertMaterial({ color: 0xff6b6b }));
+          fruit.position.set(...p);
+          g.add(fruit);
+        }
+      }
+      return g;
+    }
+
+    function makeRock() {
+      const g = new THREE.Group();
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.7, 0), new THREE.MeshLambertMaterial({ color: 0x96a0ab }));
+      rock.scale.set(1.1, 0.7, 0.9);
+      rock.position.y = 0.55;
+      rock.castShadow = true;
+      g.add(rock);
+      return g;
+    }
+
+    function makeField(entity) {
+      const g = new THREE.Group();
+      const soil = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.16, 2.2), new THREE.MeshLambertMaterial({ color: 0x8b5a2b }));
+      soil.position.y = 0.08;
+      soil.receiveShadow = true;
+      g.add(soil);
+      for (let x = -0.7; x <= 0.7; x += 0.7) {
+        for (let z = -0.7; z <= 0.7; z += 0.7) {
+          const plant = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.6 + (entity.growth || 0) * 0.08, 8), new THREE.MeshLambertMaterial({ color: 0x7ccf5f }));
+          plant.position.set(x, 0.4, z);
+          plant.castShadow = true;
+          g.add(plant);
+        }
+      }
+      return g;
+    }
+
+    function makeHouse() {
+      const g = new THREE.Group();
+      const base = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.8, 2.2), new THREE.MeshLambertMaterial({ color: 0xfff1d6 }));
+      base.position.y = 0.9;
+      base.castShadow = true;
+      base.receiveShadow = true;
+      g.add(base);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(1.8, 1.2, 4), new THREE.MeshLambertMaterial({ color: 0xd97706 }));
+      roof.position.y = 2.35;
+      roof.rotation.y = Math.PI / 4;
+      roof.castShadow = true;
+      g.add(roof);
+      const door = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.9, 0.08), new THREE.MeshLambertMaterial({ color: 0x8b5a2b }));
+      door.position.set(0, 0.45, 1.12);
+      g.add(door);
+      const w1 = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.08), new THREE.MeshLambertMaterial({ color: 0x93c5fd }));
+      w1.position.set(-0.62, 0.95, 1.12);
+      const w2 = w1.clone();
+      w2.position.x = 0.62;
+      g.add(w1, w2);
+      return g;
+    }
+
+    function makeShopBuilding() {
+      const g = new THREE.Group();
+      const base = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.0, 2.2), new THREE.MeshLambertMaterial({ color: 0xf5d0fe }));
+      base.position.y = 1;
+      base.castShadow = true;
+      g.add(base);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.35, 2.5), new THREE.MeshLambertMaterial({ color: 0xec4899 }));
+      roof.position.y = 2.2;
+      roof.castShadow = true;
+      g.add(roof);
+      const sign = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.45, 0.1), new THREE.MeshLambertMaterial({ color: 0xffffff }));
+      sign.position.set(0, 1.6, 1.15);
+      g.add(sign);
+      return g;
+    }
+
+    function makeLamp() {
+      const g = new THREE.Group();
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.2, 12), new THREE.MeshLambertMaterial({ color: 0x6b7280 }));
+      pole.position.y = 1.1;
+      pole.castShadow = true;
+      g.add(pole);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 16), new THREE.MeshLambertMaterial({ color: 0xfff2a8 }));
+      bulb.position.y = 2.35;
+      g.add(bulb);
+      return g;
+    }
+
+    function addEntity(type, x, z, extras = {}) {
+      const entity = {
+        id: state.idCounter++,
+        type,
+        x,
+        z,
+        growth: extras.growth || 0,
+        variant: extras.variant || null,
+        yieldCooldown: 0,
+        passiveCooldown: 0,
+        mesh: null
+      };
+
+      if (type === 'tree') entity.mesh = makeTree(entity);
+      if (type === 'rock') entity.mesh = makeRock();
+      if (type === 'field') entity.mesh = makeField(entity);
+      if (type === 'house') entity.mesh = makeHouse();
+      if (type === 'shop') entity.mesh = makeShopBuilding();
+      if (type === 'lamp') entity.mesh = makeLamp();
+
+      entity.mesh.position.set(x, 0, z);
+      entity.mesh.userData.entityId = entity.id;
+      entity.mesh.traverse(obj => {
+        obj.userData.entityId = entity.id;
+        if (obj.isMesh) obj.receiveShadow = true;
+      });
+      world.add(entity.mesh);
+      state.entities.push(entity);
+      return entity;
+    }
+
+    function removeEntity(entity) {
+      if (!entity) return;
+      world.remove(entity.mesh);
+      entity.mesh.traverse(obj => {
+        if (obj.geometry) obj.geometry.dispose?.();
+        if (obj.material) {
+          if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose?.());
+          else obj.material.dispose?.();
+        }
+      });
+      state.entities = state.entities.filter(e => e.id !== entity.id);
+    }
+
+    function seedWorld() {
+      addEntity('tree', -5, -2, { variant: 'fruit' });
+      addEntity('tree', 5, 5, { variant: 'plain' });
+      addEntity('tree', -10, 6, { variant: 'plain' });
+      addEntity('rock', 8, -4);
+      addEntity('rock', 12, 2);
+      addEntity('field', -2, 8, { growth: 2 });
+      addEntity('house', 10, 10);
+    }
+
+    function serialize() {
+      return JSON.stringify({
+        coins: state.coins,
+        wood: state.wood,
+        stone: state.stone,
+        food: state.food,
+        townLevel: state.townLevel,
+        idCounter: state.idCounter,
+        player: { x: state.player.x, z: state.player.z },
+        entities: state.entities.map(e => ({
+          id: e.id,
+          type: e.type,
+          x: e.x,
+          z: e.z,
+          growth: e.growth,
+          variant: e.variant,
+          yieldCooldown: e.yieldCooldown,
+          passiveCooldown: e.passiveCooldown
+        }))
+      });
+    }
+
+    function load() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) {
+        seedWorld();
+        return;
+      }
+      try {
+        const data = JSON.parse(raw);
+        state.coins = data.coins ?? 120;
+        state.wood = data.wood ?? 0;
+        state.stone = data.stone ?? 0;
+        state.food = data.food ?? 0;
+        state.townLevel = data.townLevel ?? 1;
+        state.idCounter = data.idCounter ?? 1;
+        state.player.x = data.player?.x ?? 0;
+        state.player.z = data.player?.z ?? 0;
+        (data.entities || []).forEach(e => {
+          const entity = addEntity(e.type, e.x, e.z, { growth: e.growth, variant: e.variant });
+          entity.id = e.id;
+          entity.yieldCooldown = e.yieldCooldown || 0;
+          entity.passiveCooldown = e.passiveCooldown || 0;
+          entity.mesh.userData.entityId = entity.id;
+          entity.mesh.traverse(obj => obj.userData.entityId = entity.id);
+        });
+      } catch (err) {
+        console.error(err);
+        seedWorld();
+      }
+    }
+
+    function save() {
+      localStorage.setItem(STORAGE_KEY, serialize());
+      showMsg('Sauvegarde effectuée');
+    }
+
+    function resetGame() {
+      localStorage.removeItem(STORAGE_KEY);
+      window.location.reload();
+    }
+
+    function updateUI() {
+      ui.coins.textContent = Math.floor(state.coins);
+      ui.wood.textContent = state.wood;
+      ui.stone.textContent = state.stone;
+      ui.food.textContent = state.food;
+      state.townLevel = 1 + Math.floor(state.entities.filter(e => e.type === 'house' || e.type === 'shop').length / 2);
+      ui.townLevel.textContent = state.townLevel;
+      renderShop();
+    }
+
+    function renderShop() {
+      shopEl.innerHTML = '<h3>Boutique</h3>' + Object.entries(costs).map(([key, item]) => {
+        const req = [];
+        if (item.coins) req.push(item.coins + ' pièces');
+        if (item.wood) req.push(item.wood + ' bois');
+        if (item.stone) req.push(item.stone + ' pierre');
+        if (item.food) req.push(item.food + ' nourriture');
+        return `
+          <div class="shop-item">
+            <div>
+              <strong>${item.label}</strong><br>
+              <span class="small">${item.desc}</span><br>
+              <span class="small">Coût : ${req.join(', ')}</span>
+            </div>
+            <button class="btn" data-buy="${key}">Choisir</button>
+          </div>
+        `;
+      }).join('');
+      [...shopEl.querySelectorAll('[data-buy]')].forEach(btn => {
+        btn.onclick = () => setMode(btn.dataset.buy);
+      });
+    }
+
+    function showMsg(text) {
+      centerMsg.textContent = text;
+      centerMsg.style.display = 'block';
+      clearTimeout(showMsg._t);
+      showMsg._t = setTimeout(() => centerMsg.style.display = 'none', 1300);
+    }
+
+    function canAfford(cost) {
+      return state.coins >= (cost.coins || 0)
+        && state.wood >= (cost.wood || 0)
+        && state.stone >= (cost.stone || 0)
+        && state.food >= (cost.food || 0);
+    }
+
+    function pay(cost) {
+      state.coins -= cost.coins || 0;
+      state.wood -= cost.wood || 0;
+      state.stone -= cost.stone || 0;
+      state.food -= cost.food || 0;
+    }
+
+    function setMode(mode) {
+      state.mode = mode;
+      toolbarButtons.forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+      shopEl.style.display = 'none';
+      const label = {
+        interact: 'Mode interaction',
+        build_house: 'Placement maison',
+        build_tree: 'Placement arbre',
+        build_field: 'Placement champ',
+        build_shop: 'Placement boutique',
+        build_lamp: 'Placement lampe',
+        remove: 'Mode suppression'
+      }[mode] || mode;
+      showMsg(label);
+    }
+
+    btnShop.onclick = () => {
+      shopEl.style.display = shopEl.style.display === 'block' ? 'none' : 'block';
+    };
+    btnSave.onclick = save;
+    btnReset.onclick = resetGame;
+    toolbarButtons.forEach(btn => btn.onclick = () => setMode(btn.dataset.mode));
+
+    const joystickWrap = document.getElementById('joystickWrap');
+    const joystickKnob = document.getElementById('joystickKnob');
+    const joy = { active: false, x: 0, y: 0, dx: 0, dy: 0, max: 34, id: null };
+
+    function updateJoystickVisual() {
+      joystickKnob.style.left = 38 + joy.dx + 'px';
+      joystickKnob.style.top = 38 + joy.dy + 'px';
+    }
+
+    function pointerPos(e) {
+      const p = e.touches ? e.touches[0] : e;
+      return { x: p.clientX, y: p.clientY };
+    }
+
+    joystickWrap.addEventListener('pointerdown', e => {
+      joy.active = true;
+      joy.id = e.pointerId;
+      const rect = joystickWrap.getBoundingClientRect();
+      joy.x = rect.left + rect.width / 2;
+      joy.y = rect.top + rect.height / 2;
+      joystickWrap.setPointerCapture(e.pointerId);
+    });
+
+    joystickWrap.addEventListener('pointermove', e => {
+      if (!joy.active || e.pointerId !== joy.id) return;
+      const dx = e.clientX - joy.x;
+      const dy = e.clientY - joy.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const clamped = Math.min(joy.max, len);
+      joy.dx = dx / len * clamped;
+      joy.dy = dy / len * clamped;
+      updateJoystickVisual();
+    });
+
+    function endJoystick(e) {
+      if (joy.id !== null && e.pointerId !== joy.id) return;
+      joy.active = false;
+      joy.id = null;
+      joy.dx = 0;
+      joy.dy = 0;
+      updateJoystickVisual();
+    }
+    joystickWrap.addEventListener('pointerup', endJoystick);
+    joystickWrap.addEventListener('pointercancel', endJoystick);
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+
+    function screenToPointer(clientX, clientY) {
+      pointer.x = (clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(clientY / window.innerHeight) * 2 + 1;
+    }
+
+    function getEntityById(id) {
+      return state.entities.find(e => e.id === id);
+    }
+
+    function isOccupied(x, z) {
+      return state.entities.some(e => Math.hypot(e.x - x, e.z - z) < 2.2);
+    }
+
+    function snap(v) {
+      return Math.round(v / 2) * 2;
+    }
+
+    function tryHarvest(entity) {
+      if (!entity) return;
+      const d = Math.hypot(entity.x - state.player.x, entity.z - state.player.z);
+      if (d > 3.1) {
+        showMsg('Rapprochez-vous');
+        return;
+      }
+      if (entity.yieldCooldown > 0) {
+        showMsg('Pas encore prêt');
+        return;
+      }
+      if (entity.type === 'tree') {
+        state.wood += entity.variant === 'fruit' ? 4 : 3;
+        state.food += entity.variant === 'fruit' ? 1 : 0;
+        entity.yieldCooldown = 6;
+        showMsg('+ bois');
+      } else if (entity.type === 'rock') {
+        state.stone += 3;
+        entity.yieldCooldown = 7;
+        showMsg('+ pierre');
+      } else if (entity.type === 'field') {
+        state.food += 4 + Math.floor(entity.growth / 2);
+        entity.growth = 0;
+        world.remove(entity.mesh);
+        entity.mesh = makeField(entity);
+        entity.mesh.position.set(entity.x, 0, entity.z);
+        entity.mesh.userData.entityId = entity.id;
+        entity.mesh.traverse(obj => obj.userData.entityId = entity.id);
+        world.add(entity.mesh);
+        entity.yieldCooldown = 4;
+        showMsg('+ nourriture');
+      } else if (entity.type === 'house') {
+        state.coins += 6;
+        entity.yieldCooldown = 8;
+        showMsg('+ pièces de loyer');
+      } else if (entity.type === 'shop') {
+        state.coins += 8;
+        entity.yieldCooldown = 10;
+        showMsg('+ revenu boutique');
+      } else if (entity.type === 'lamp') {
+        showMsg('Lampe décorative');
+      }
+      updateUI();
+    }
+
+    function tryPlace(mode, x, z) {
+      const sx = snap(x);
+      const sz = snap(z);
+      if (Math.hypot(sx - state.player.x, sz - state.player.z) > 7) {
+        showMsg('Trop loin');
+        return;
+      }
+      if (isOccupied(sx, sz)) {
+        showMsg('Zone occupée');
+        return;
+      }
+      const map = {
+        build_house: 'house',
+        build_tree: 'tree',
+        build_field: 'field',
+        build_shop: 'shop',
+        build_lamp: 'lamp'
+      };
+      const type = map[mode];
+      const cost = costs[mode];
+      if (!type || !cost) return;
+      if (!canAfford(cost)) {
+        showMsg('Ressources insuffisantes');
+        return;
+      }
+      pay(cost);
+      const extras = type === 'tree' ? { variant: Math.random() > 0.55 ? 'fruit' : 'plain' } : {};
+      addEntity(type, sx, sz, extras);
+      updateUI();
+      showMsg('Construction posée');
+    }
+
+    function tryRemove(entity) {
+      if (!entity) return;
+      const d = Math.hypot(entity.x - state.player.x, entity.z - state.player.z);
+      if (d > 4) {
+        showMsg('Rapprochez-vous');
+        return;
+      }
+      if (entity.type === 'house') state.wood += 2;
+      if (entity.type === 'shop') state.stone += 2;
+      removeEntity(entity);
+      updateUI();
+      showMsg('Objet supprimé');
+    }
+
+    renderer.domElement.addEventListener('pointerdown', e => {
+      if (e.target !== renderer.domElement) return;
+      screenToPointer(e.clientX, e.clientY);
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(world.children, true);
+      if (!hits.length) return;
+      const hit = hits[0];
+      const entityId = hit.object.userData.entityId;
+      const entity = entityId ? getEntityById(entityId) : null;
+      if (state.mode === 'interact') {
+        if (entity) tryHarvest(entity);
+      } else if (state.mode === 'remove') {
+        if (entity) tryRemove(entity);
+      } else {
+        const p = hit.point;
+        tryPlace(state.mode, p.x, p.z);
+      }
+    });
+
+    function updatePlayer(dt) {
+      const ix = joy.dx / joy.max;
+      const iz = joy.dy / joy.max;
+      state.player.vx = ix;
+      state.player.vz = iz;
+      const moving = Math.abs(ix) > 0.04 || Math.abs(iz) > 0.04;
+      if (moving) {
+        state.player.x += ix * state.player.speed * dt;
+        state.player.z += iz * state.player.speed * dt;
+        state.player.x = Math.max(-37, Math.min(37, state.player.x));
+        state.player.z = Math.max(-37, Math.min(37, state.player.z));
+        state.player.targetRot = Math.atan2(ix, iz);
+      }
+      playerGroup.position.set(state.player.x, 0, state.player.z);
+      playerGroup.rotation.y += (state.player.targetRot - playerGroup.rotation.y) * 0.18;
+      body.position.y = 1.0 + (moving ? Math.sin(performance.now() * 0.015) * 0.04 : 0);
+      head.position.y = 1.95 + (moving ? Math.sin(performance.now() * 0.015 + 0.8) * 0.02 : 0);
+    }
+
+    function updateCamera(dt) {
+      const target = new THREE.Vector3(state.player.x, 0, state.player.z);
+      const desired = new THREE.Vector3(state.player.x + 8, 8.5, state.player.z + 10);
+      camera.position.lerp(desired, 1 - Math.pow(0.0001, dt));
+      camera.lookAt(target.x, 1.3, target.z);
+    }
+
+    function updateEntities(dt) {
+      for (const e of state.entities) {
+        if (e.yieldCooldown > 0) e.yieldCooldown = Math.max(0, e.yieldCooldown - dt);
+        if (e.type === 'field') {
+          e.passiveCooldown += dt;
+          if (e.passiveCooldown >= 6) {
+            e.passiveCooldown = 0;
+            e.growth = Math.min(5, e.growth + 1);
+            world.remove(e.mesh);
+            e.mesh = makeField(e);
+            e.mesh.position.set(e.x, 0, e.z);
+            e.mesh.userData.entityId = e.id;
+            e.mesh.traverse(obj => obj.userData.entityId = e.id);
+            world.add(e.mesh);
+          }
+        }
+        if (e.type === 'house' || e.type === 'shop') {
+          e.passiveCooldown += dt;
+          if (e.passiveCooldown >= (e.type === 'house' ? 10 : 14)) {
+            e.passiveCooldown = 0;
+            state.coins += e.type === 'house' ? 2 : 3;
+          }
+        }
+      }
+    }
+
+    function updateEnvironment(dt) {
+      const t = performance.now() * 0.00003;
+      cloudRefs.forEach((c, i) => {
+        c.position.x += (0.15 + i * 0.03) * dt;
+        if (c.position.x > 28) c.position.x = -28;
+      });
+      pond.material.opacity = 0.82 + Math.sin(performance.now() * 0.002) * 0.04;
+      sun.position.x = Math.sin(t * 10) * 16;
+      sun.position.z = Math.cos(t * 10) * 10;
+    }
+
+    let last = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      updatePlayer(dt);
+      updateCamera(dt);
+      updateEntities(dt);
+      updateEnvironment(dt);
+      updateUI();
+      renderer.render(scene, camera);
+      requestAnimationFrame(loop);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    load();
+    updateUI();
+    playerGroup.position.set(state.player.x, 0, state.player.z);
+    updateCamera(1);
+    updateJoystickVisual();
+    loadingEl.style.display = 'none';
+    requestAnimationFrame(loop);
+
+    setInterval(() => {
+      localStorage.setItem(STORAGE_KEY, serialize());
+    }, 12000);
+  </script>
+</body>
+</html>
